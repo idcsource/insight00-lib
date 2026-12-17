@@ -7,6 +7,10 @@
 
 package yconf
 
+import "github.com/idcsource/insight00-lib/jconf"
+
+// YamlConf YAML风格的配置对象。
+// 内部把YAML转成JSON后用jconf做统一的节点处理，避免同一套逻辑维护两份。
 type YamlConf struct {
-	yaml map[string]interface{}
+	core *jconf.JsonConf
 }

@@ -18,6 +18,7 @@ const (
 	SEND_STAT_DATA_GOON                   // data goon transmission
 	SEND_STAT_DATA_CLOSE                  // data transmission close
 	SEND_STAT_CONN_CLOSE                  // connect close
+	SEND_STAT_CONN_MUX                    // 多路复用长连接（帧头带 msgID）
 
 )
 

@@ -9,19 +9,21 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"path"
+	"path/filepath"
 	"strings"
 
 	"github.com/idcsource/insight00-lib/base"
 )
 
-// 函数负责对控制器进行初始化。
-// 根据Runtime中的NowRoutePath，使用strings.Split函数根据“/”分割并作为Runtime中的UrlRequest（已清除可能的为空的字符串）
+// InitHTTP 函数负责对控制器进行初始化。
 func (f *Floor) InitHTTP(w http.ResponseWriter, r *http.Request, b *Web, rt Runtime) {
 	f.W = w
 	f.R = r
 	f.Rt = rt
 	f.B = b
-	f.B.ToVisitLog(f.R, f.Rt, "200")
+	// 访问日志统一由 Web.ServeHTTP 在请求结束时记录，
+	// 这样拿到的是真实的响应状态，而不是在这里猜一个。
 }
 
 func (f *Floor) ExecHTTP() {
@@ -33,7 +35,7 @@ func (f *Floor) ViewPolymer() (switchs PolymerSwitch) {
 	return
 }
 
-// order是下一步需要去执行的视图聚合的名称，这个在前期应该被注册过
+// ViewStream order是下一步需要去执行的视图聚合的名称，这个在前期应该被注册过
 func (f *Floor) ViewStream() (stream string, order string, data interface{}) {
 	return
 }
@@ -48,19 +50,12 @@ func (n *NotFoundFloor) InitHTTP(w http.ResponseWriter, r *http.Request, b *Web,
 	n.R = r
 	n.Rt = rt
 	n.B = b
-	n.B.ToVisitLog(n.R, n.Rt, "404")
+	// 访问日志见 Web.ServeHTTP
 }
 
 func (n *NotFoundFloor) ExecHTTP() {
-	defer func() {
-		if err := recover(); err != nil {
-			fmt.Println("Panic: ", err)
-		}
-	}()
-
-	n.W.WriteHeader(404)
+	n.W.WriteHeader(http.StatusNotFound)
 	fmt.Fprint(n.W, "404 Page Not Found")
-	return
 }
 
 // 静态文件的系统内默认处理手段
@@ -70,27 +65,63 @@ type StaticFileFloor struct {
 	candir bool // 是否允许列出目录
 }
 
+// root 返回静态文件根目录（绝对路径、已清理）
+func (f *StaticFileFloor) root() string {
+	if f.B == nil {
+		return ""
+	}
+	root := filepath.Join(f.B.GetStaticPath(), filepath.FromSlash(base.PathMustBegin(f.path)))
+	return filepath.Clean(root)
+}
+
 func (f *StaticFileFloor) ExecHTTP() {
+	if f.B == nil {
+		http.Error(f.W, "500 Static root not ready", http.StatusInternalServerError)
+		return
+	}
+	// 把请求路径规范化，消掉 ../ 之类的穿越片段
+	rel := path.Clean("/" + strings.Join(f.Rt.NowRoutePath, "/"))
+	rel = strings.TrimPrefix(rel, "/")
+	rootdir := f.root()
 
-	defer func() {
-		if err := recover(); err != nil {
-			fmt.Println("Panic: ", err)
-		}
-	}()
+	// 用 os.Root（Go 1.24+）打开，符号链接也无法跳出静态根目录，
+	// 比手工拼路径再判断前缀更稳。
+	root, err := os.OpenRoot(rootdir)
+	if err != nil {
+		f.B.toNotFoundHttp(f.W, f.R, f.Rt)
+		return
+	}
+	defer root.Close()
 
-	thefile := strings.Join(f.Rt.NowRoutePath, "/")
-	thefile = f.B.static + base.DirMustEnd(f.path) + thefile
-
-	finfo, err := os.Lstat(thefile)
+	target := filepath.FromSlash(rel)
+	if rel == "" {
+		target = "."
+	}
+	finfo, err := root.Stat(target)
 	if err != nil {
 		f.B.toNotFoundHttp(f.W, f.R, f.Rt) //找不到404
-	} else if finfo.IsDir() == true && f.candir == true {
-		http.ServeFile(f.W, f.R, thefile) // 是目录但允许列目录
-	} else if finfo.IsDir() == true && f.candir == false {
-		f.B.toNotFoundHttp(f.W, f.R, f.Rt) // 是目录但不允许列目录
-	} else {
-		http.ServeFile(f.W, f.R, thefile) // 不是目录
+		return
 	}
+	if finfo.IsDir() == true {
+		if f.candir == false {
+			f.B.toNotFoundHttp(f.W, f.R, f.Rt) // 是目录但不允许列目录
+			return
+		}
+		// 允许列目录时只吐 index.html，不做目录列表
+		target = filepath.Join(target, "index.html")
+		finfo, err = root.Stat(target)
+		if err != nil || finfo.IsDir() {
+			f.B.toNotFoundHttp(f.W, f.R, f.Rt)
+			return
+		}
+	}
+	thefile, err := root.Open(target)
+	if err != nil {
+		f.B.toNotFoundHttp(f.W, f.R, f.Rt)
+		return
+	}
+	defer thefile.Close()
+	http.ServeContent(f.W, f.R, finfo.Name(), finfo.ModTime(), thefile)
 }
 
 // 空节点的处理手段
@@ -113,16 +144,9 @@ func (f *MoveToFloor) InitHTTP(w http.ResponseWriter, r *http.Request, b *Web, r
 	f.R = r
 	f.Rt = rt
 	f.B = b
-	f.B.ToVisitLog(f.R, f.Rt, "303")
+	// 访问日志见 Web.ServeHTTP
 }
 
 func (f *MoveToFloor) ExecHTTP() {
-
-	defer func() {
-		if err := recover(); err != nil {
-			fmt.Println("Panic: ", err)
-		}
-	}()
-
-	http.Redirect(f.W, f.R, f.Url, 303)
+	http.Redirect(f.W, f.R, f.Url, http.StatusSeeOther)
 }

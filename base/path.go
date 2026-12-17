@@ -8,102 +8,128 @@ package base
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
 )
 
-// 文件是否存在，不存在的话，返回false
+// 参数式的URL段，形如 :id=1
+var reUrlParameter = regexp.MustCompile(`^:([A-Za-z0-9_-]+)=(.*)`)
+
+// FileExist 文件是否存在，不存在的话，返回false
 func FileExist(filename string) bool {
 	_, err := os.Stat(filename)
-	return err == nil || os.IsExist(err)
-}
-
-// 返回执行文件的绝对路径
-func GetCurrPath() string {
-	file, _ := exec.LookPath(os.Args[0])
-	path, _ := filepath.Abs(file)
-	index := strings.LastIndex(path, string(os.PathSeparator))
-	ret := path[:index]
-	return ret
-}
-
-// 判断目录名，如果不是“/”结尾就加上“/”，只是判断样式，不判断是不是真有这个目录和这个目录是否可以访问
-func DirMustEnd(dir string) string {
-	matched, _ := regexp.MatchString("/$", dir)
-	if matched == false {
-		dir = dir + "/"
+	if err == nil {
+		return true
 	}
-	return dir
+	// 权限不足等情况文件其实是存在的
+	return !os.IsNotExist(err)
 }
 
-// 处理给出的路径地址，如果为相对路径就加上绝对路径
+// IsAbsPath 判断给定的路径是否为绝对路径，同时兼容 Unix 风格（/a/b）与 Windows 风格（C:\a\b）
+func IsAbsPath(path string) bool {
+	if path == "" {
+		return false
+	}
+	if strings.HasPrefix(path, "/") {
+		return true
+	}
+	// Windows UNC 路径 \\host\share
+	if strings.HasPrefix(path, `\\`) {
+		return true
+	}
+	if filepath.IsAbs(path) {
+		return true
+	}
+	// Windows 卷标形式的绝对路径
+	if len(path) >= 3 && path[1] == ':' && (path[2] == '/' || path[2] == '\\') {
+		return true
+	}
+	return false
+}
+
+// GetCurrPath 返回执行文件（或当前进程）所在目录的绝对路径，不会返回空字符串
+func GetCurrPath() string {
+	if exe, err := os.Executable(); err == nil {
+		if p, err2 := filepath.Abs(exe); err2 == nil {
+			return filepath.Dir(p)
+		}
+	}
+	if len(os.Args) > 0 && os.Args[0] != "" {
+		if p, err := filepath.Abs(os.Args[0]); err == nil {
+			return filepath.Dir(p)
+		}
+	}
+	if wd, err := os.Getwd(); err == nil {
+		return wd
+	}
+	return "."
+}
+
+// DirMustEnd 判断目录名，如果不是“/”结尾就加上“/”，只是判断样式，不判断是不是真有这个目录和这个目录是否可以访问
+func DirMustEnd(dir string) string {
+	if strings.HasSuffix(dir, "/") || strings.HasSuffix(dir, "\\") {
+		return dir
+	}
+	return dir + "/"
+}
+
+// LocalPath 处理给出的路径地址，如果为相对路径就加上绝对路径
 func LocalPath(path string) string {
-	matched, _ := regexp.MatchString("^/", path)
-	if matched == false {
-		local := DirMustEnd(GetCurrPath())
-		path = local + path
+	if IsAbsPath(path) == false {
+		path = DirMustEnd(GetCurrPath()) + path
 	}
 	return DirMustEnd(path)
 }
 
-// 处理给出的文件地址，如果为相对路径就加上绝对路径
+// LocalFile 处理给出的文件地址，如果为相对路径就加上绝对路径
 func LocalFile(path string) string {
-	matched, _ := regexp.MatchString("^/", path)
-	if matched == false {
-		local := DirMustEnd(GetCurrPath())
-		path = local + path
+	if IsAbsPath(path) == false {
+		path = DirMustEnd(GetCurrPath()) + path
 	}
 	return path
 }
 
-// 路径必须以斜线开始
+// PathMustBegin 路径必须以斜线开始
 func PathMustBegin(path string) string {
-	matched, _ := regexp.MatchString("^/", path)
-	if matched == false {
+	if strings.HasPrefix(path, "/") == false {
 		path = "/" + path
 	}
 	return path
 }
 
-// 生成绝对路径，如果给定的path不是绝对路径（以/开头），则用给定的abs补充并返回绝对路径（以/结尾）,否则直接返回path（并以/结尾）
+// AbsolutePath 生成绝对路径，如果给定的path不是绝对路径，则用给定的abs补充并返回绝对路径（以/结尾），否则直接返回path（并以/结尾）
 func AbsolutePath(path, abs string) (absolute string) {
-	matched, _ := regexp.MatchString("^/", path)
-	if matched == false {
-		abs = DirMustEnd(abs)
-		path = abs + path
+	if IsAbsPath(path) == false {
+		path = DirMustEnd(abs) + path
 	}
-	absolute = DirMustEnd(path)
-	return
+	return DirMustEnd(path)
 }
 
-// 生成绝对文件路径，如果给定的path不是绝对路径（以/开头），则用给定的abs补充并返回绝对文件地址，否则直接返回file
+// AbsoluteFile 生成绝对文件路径，如果给定的path不是绝对路径，则用给定的abs补充并返回绝对文件地址，否则直接返回file
 func AbsoluteFile(file, abs string) (absolute string) {
-	matched, _ := regexp.MatchString("^/", file)
-	if matched == false {
-		abs = DirMustEnd(abs)
-		file = abs + file
+	if IsAbsPath(file) == false {
+		file = DirMustEnd(abs) + file
 	}
-	absolute = file
-	return
+	return file
 }
 
-//将Url用斜线/拆分
-// :id=dfad/:type=dafa/
+// SplitUrl 将Url用斜线/拆分，并取出形如 :id=dfad 的参数
+//
+//	/a/b/:id=dfad/:type=dafa/ -> []string{"a","b"}, map{"id":"dfad","type":"dafa"}
 func SplitUrl(url string) (urla []string, parameter map[string]string) {
 	parameter = make(map[string]string)
-	urlRequest := strings.Split(url, "/")
-	matchP, _ := regexp.Compile("^:([A-Za-z0-9_-]+)=(.*)")
-	for _, v := range urlRequest {
-		if len(v) != 0 {
-			if matchP.MatchString(v) {
-				pa := matchP.FindStringSubmatch(v)
-				parameter[pa[1]] = pa[2]
-			} else {
-				urla = append(urla, v)
-			}
+	urla = make([]string, 0)
+	for _, one := range strings.Split(url, "/") {
+		if len(one) == 0 {
+			continue
 		}
+		if reUrlParameter.MatchString(one) {
+			pa := reUrlParameter.FindStringSubmatch(one)
+			parameter[pa[1]] = pa[2]
+			continue
+		}
+		urla = append(urla, one)
 	}
 	return
 }

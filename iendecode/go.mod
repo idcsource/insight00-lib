@@ -1,3 +1,3 @@
 module github.com/idcsource/insight00-lib/iendecode
 
-go 1.21.4
+go 1.24.0

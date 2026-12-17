@@ -5,6 +5,11 @@
 
 package nst
 
+import (
+	"net"
+	"time"
+)
+
 type ConnExec struct {
 	Transmission *Transmission
 	long_shot    bool // if is long connection, the bool is true
@@ -20,6 +25,27 @@ func (c *ConnExec) SetLong() {
 
 func (c *ConnExec) SetShort() {
 	c.long_shot = false
+}
+
+// Long 查看当前是不是长连接
+func (c *ConnExec) Long() bool {
+	return c.long_shot
+}
+
+// RemoteAddr 对端地址
+func (c *ConnExec) RemoteAddr() net.Addr {
+	if c.Transmission == nil {
+		return nil
+	}
+	return c.Transmission.RemoteAddr()
+}
+
+// SetTimeOut 设置读写超时
+func (c *ConnExec) SetTimeOut(d time.Duration) error {
+	if c.Transmission == nil {
+		return nil
+	}
+	return c.Transmission.SetTimeOut(d)
 }
 
 func (c *ConnExec) SendData(data []byte) (err error) {

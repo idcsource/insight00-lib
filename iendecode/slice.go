@@ -5,34 +5,21 @@
 
 package iendecode
 
-import "bytes"
-
+// SliceStringToBytes 把[]string编码成[]byte（格式与 SliceToBytes("[]string", ...) 一致）
 func SliceStringToBytes(s []string) (b []byte) {
-	var b_buf bytes.Buffer
-	thecount := int64(len(s))
-	b_buf.Write(Int64ToBytes(thecount))
-	for i := range s {
-		str_b := []byte(s[i])
-		str_b_len := int64(len(str_b))
-		b_buf.Write(Int64ToBytes(str_b_len))
-		b_buf.Write(str_b)
+	b, err := SliceToBytes("[]string", s)
+	if err != nil {
+		return nil
 	}
-	b = b_buf.Bytes()
-	return
+	return b
 }
 
+// BytesToSliceString 把[]byte还原成[]string，数据损坏时返回nil而不是panic
 func BytesToSliceString(b []byte) (s []string) {
-	b_buf := bytes.NewBuffer(b)
-	thecount := BytesToInt64(b_buf.Next(8))
-	s = make([]string, thecount)
-	var i int64 = 0
-	for {
-		if i >= thecount {
-			break
-		}
-		thelen := BytesToInt64(b_buf.Next(8))
-		s[i] = string(b_buf.Next(int(thelen)))
-		i++
+	data, err := BytesToSlice("[]string", b)
+	if err != nil {
+		return nil
 	}
-	return
+	s, _ = data.([]string)
+	return s
 }

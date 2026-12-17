@@ -1,0 +1,12 @@
+go 1.24.0
+
+use (
+	./base
+	./db
+	./iendecode
+	./jconf
+	./logs
+	./nst
+	./webs
+	./yconf
+)

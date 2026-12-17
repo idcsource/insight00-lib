@@ -8,8 +8,8 @@ package webs
 
 import (
 	"database/sql"
+	"net"
 	"net/http"
-	"regexp"
 	"sync"
 	"time"
 
@@ -25,6 +25,15 @@ const (
 	DEFAULT_PAGE_LOCK_OUTTIME = 15
 	// 默认的页面锁延迟，Microsecond，微秒
 	DEFAULT_PAGE_LOCK_DELAY = 10
+	// 视图聚合最多迭代次数，防止聚合器互相调用导致死循环
+	DEFAULT_MAX_POLYMER = 64
+	// 页面锁表的最大条目数。路径是攻击者可控的，不设上限就等于给了一个
+	// 随机路径就能持续吃内存的口子。
+	maxPageLockEntries = 4096
+	// 页面锁键的长度上限，超过就换成哈希，避免一个 8KB 的路径当键
+	maxPageLockKeyLen = 128
+	// 访问日志里单个字段的最大长度，防止超长 UA / URL 把日志撑爆
+	maxLogFieldLen = 512
 )
 
 const (
@@ -36,6 +45,9 @@ const (
 	NODE_IS_STATIC        // 静态
 	NODE_IS_EMPTY         // 空
 )
+
+// NODE_IS_NORMAL 与 NODE_IS_NOMAL 等价（旧名字拼写有误，保留以兼容）
+const NODE_IS_NORMAL = NODE_IS_NOMAL
 
 type PolymerSwitch uint8 // The Polymer Switch
 
@@ -61,9 +73,22 @@ type Web struct {
 	router         *Router                      // 路由器
 	log            logs.Logser                  // 运行日志
 	visit_log      bool                         // 是否开启访问日志
+	trust_proxy    bool                         // 是否信任反向代理传过来的客户端IP
 	page_lock_main *sync.Mutex                  // 页面锁总控
 	page_lock      map[string]*PageLock         // 页面锁
 	max_routine    chan bool                    // 最大并发
+	max_polymer    int                          // 视图聚合最大迭代次数
+	max_body       int64                        // 请求体字节上限，0 表示不限制
+	xff_mode       string                       // X-Forwarded-For 取值方向：right（默认）/ left
+	visitlog_chain bool                         // 访问日志里是否带上完整来源链路
+	lock           sync.RWMutex                 // 保护注册表等运行时数据
+
+	listener  net.Listener  // 监听器，Start后可用
+	server    *http.Server  // 内部使用的http服务器
+	started   bool          // 是否已经启动
+	stoponce  *sync.Once    // 停止用的once
+	stopchan  chan struct{} // 停止信号
+	serveDone chan struct{} // Serve协程退出信号
 }
 
 // 页面锁
@@ -74,10 +99,9 @@ type PageLock struct {
 
 // 路由器基本类型
 type Router struct {
-	node_tree    *NodeTree                 // 节点树
-	not_found    FloorInterface            // 404路由
-	router_ok    bool                      // 其实就是看是否已经设定了NodeTree的根节点
-	static_route map[string]*regexp.Regexp // 静态路由
+	node_tree *NodeTree      // 节点树
+	not_found FloorInterface // 404路由
+	router_ok bool           // 其实就是看是否已经设定了NodeTree的根节点
 }
 
 // 节点树基本数据类型
@@ -101,6 +125,9 @@ type Runtime struct {
 	MyConfig     Configer          //当前节点的配置文件
 	UrlRequest   map[string]string //Url请求的整理，风格为:id=1/:type=notype
 	Log          logs.Logser       // 日志
+
+	RemoteIP string   // 客户端 IP，按 xff_mode 的规则从代理头里取出来的
+	IPChain  []string // 完整来源链路，从最左（客户端自称）到最右（直连对端）
 }
 
 // FloorInterface 此为控制器接口的定义
@@ -147,14 +174,11 @@ type Configer interface {
 	GetEnum(node string) (em []string, err error)
 	GetFloat64(node string) (f64 float64, err error)
 	GetInt64(node string) (i64 int64, err error)
-	// GetNode(node string) (newjconf Configer, err error)
 	GetString(node string) (str string, err error)
 	GetStruct(node string, v interface{}) (err error)
 	GetValue(node string) (oneNodeVal interface{}, err error)
-	// MarshalBinary() (data []byte, err error)
 	Println()
 	ReadFile(fname string) (err error)
 	ReadString(yamlstream string) (err error)
 	SetValue(node string, value interface{}) (err error)
-	// UnmarshalBinary(data []byte) (err error)
 }

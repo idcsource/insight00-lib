@@ -12,3 +12,13 @@ type Logser interface {
 	ReadLast() (l string, err error)      // 读最后一条
 	Close()                               //关闭
 }
+
+// StructuredLogser 支持级别和结构化字段的日志实现（FileLoger、RunLoger 都实现了它）。
+// Logser 保持原样，老的调用方不受影响。
+type StructuredLogser interface {
+	Logser
+	LogEntry(e Entry) (err error) // 写一条结构化日志
+	SetLevel(l Level)             // 设置最低输出级别
+	GetLevel() Level              // 查看最低输出级别
+	SetFormat(f Format)           // 设置输出格式（文本/JSON）
+}

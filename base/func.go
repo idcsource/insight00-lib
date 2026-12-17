@@ -6,26 +6,18 @@
 // Insight 0+0各包共同使用的辅助函数
 package base
 
-import (
-	"sort"
-)
-
-// Is odd number
+// IsOdd 判断是否为奇数
 func IsOdd(num int) bool {
-	if num%2 == 0 {
-		return false
-	}
-	return true
+	return num%2 != 0
 }
 
-// Slice里是否包含String
+// StringInSlice 判断切片里是否包含指定字符串。
+// 注意：本函数不会修改调用方传入的切片（旧实现会就地 sort，带副作用且并发不安全）。
 func StringInSlice(list []string, s string) bool {
-	sort.Strings(list)
-	llen := len(list)
-	i := sort.SearchStrings(list, s)
-	if i < llen && list[i] == s {
-		return true
-	} else {
-		return false
+	for _, one := range list {
+		if one == s {
+			return true
+		}
 	}
+	return false
 }

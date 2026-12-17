@@ -7,6 +7,7 @@
 
 package jconf
 
+// JsonConf JSON风格的配置对象
 type JsonConf struct {
 	json map[string]interface{}
 }

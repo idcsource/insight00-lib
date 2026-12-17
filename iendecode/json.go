@@ -10,18 +10,13 @@ import (
 	"encoding/json"
 )
 
-// 将结构体转成Json的字符串
+// StructToJson 将结构体转成Json的字符串（不再在结尾附带换行符）
 func StructToJson(e interface{}) (str string, err error) {
-	var j_buff bytes.Buffer          //建立缓冲
-	j_en := json.NewEncoder(&j_buff) //json开始编码
-	err = j_en.Encode(e)             //json编码
+	j_b, err := json.Marshal(e)
 	if err != nil {
-		return
+		return "", err
 	}
-	//j_b := j_buff.Bytes() //bytes.buffer转[]byte
-
-	str = j_buff.String()
-	return
+	return string(j_b), nil
 }
 
 // 将json的字符串转成结构体
