@@ -16,6 +16,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"reflect"
 	"runtime"
 	"runtime/debug"
 	"strconv"
@@ -412,6 +413,26 @@ func (web *Web) throttlePage(path string) {
 	thelock.Lock.Unlock()
 }
 
+// cloneFloor 复制一份控制器实例，让每个请求各用各的 W/R/Rt。
+// 控制器以指针形式挂在路由节点上，正常写法都是无状态的（状态放在 Rt 和
+// 请求自己身上），值拷贝一层就够；不是指针的控制器原样返回。
+func cloneFloor(f FloorInterface) FloorInterface {
+	if f == nil {
+		return nil
+	}
+	v := reflect.ValueOf(f)
+	if v.Kind() != reflect.Ptr || v.IsNil() {
+		return f
+	}
+	elem := v.Elem()
+	cp := reflect.New(elem.Type())
+	cp.Elem().Set(elem)
+	if nf, ok := cp.Interface().(FloorInterface); ok {
+		return nf
+	}
+	return f
+}
+
 // 记录日志，日志为nil时退化为标准错误输出
 func (web *Web) logf(format string, args ...interface{}) {
 	msg := fmt.Sprintf(format, args...)
@@ -531,6 +552,11 @@ func (web *Web) ServeHTTP(httpw http.ResponseWriter, httpr *http.Request) {
 		return
 	}
 
+	// 每个请求拿一份控制器的副本：节点上挂的是单例，InitHTTP 会把
+	// W/R/Rt 写进实例字段，共用实例时并发请求会互相覆盖 ResponseWriter，
+	// 表现为响应串号（A 的结果写到 B 的连接上）。
+	runfloor = cloneFloor(runfloor)
+
 	//开始执行
 	runfloor.InitHTTP(rec, httpr, web, rt)
 	switchs := runfloor.ViewPolymer()
@@ -576,7 +602,7 @@ func (web *Web) ServeHTTP(httpw http.ResponseWriter, httpr *http.Request) {
 
 // 去执行NotFound，不要直接调用这个方法
 func (web *Web) toNotFoundHttp(w http.ResponseWriter, r *http.Request, rt Runtime) {
-	runfloor := web.notFoundFloor()
+	runfloor := cloneFloor(web.notFoundFloor())
 	runfloor.InitHTTP(w, r, web, rt)
 	runfloor.ExecHTTP()
 	return
