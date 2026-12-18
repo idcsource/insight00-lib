@@ -3,7 +3,6 @@
 // Stephen Fire Meditation Qin [ 火志溟 ] -> firemeditation@gmail.com
 // This source code is governed by GNU LGPL v3 license
 
-// Insight 0+0各包共同使用的辅助函数
 package base
 
 // IsOdd 判断是否为奇数

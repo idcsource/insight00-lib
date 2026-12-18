@@ -46,3 +46,16 @@ web:
 - **`GetNode` 返回的实例与父实例共享底层数据**，改子实例等于改父配置。
 - 不是并发安全的，用法与 `jconf` 相同：启动时读，运行期只读；要改就整体替换实例。
 - 旧实现里 `MarshalBinary` 输出 YAML 而 `UnmarshalBinary` 按 JSON 读，往返必定失败；现在两个方向都统一走 `jconf` 的 JSON 表示。用 `gob` 或 `nst` 传输配置可以正常工作。
+
+## 可运行示例
+
+| 示例 | 演示什么 |
+| --- | --- |
+| `ExampleNewYamlConf` | 读 YAML、按 `a>b` 取值 |
+| `ExampleYamlConf_SetValue` | 改值后 OutputYaml 看结果 |
+| `ExampleYamlConf_GetStruct` | 整棵树映到结构体 |
+| `ExampleYamlConf_MarshalBinary` | 序列化后塞进别的协议 |
+
+```bash
+go test -run Example -v ./yconf
+```

@@ -38,15 +38,15 @@ func NewRunLoger(max int64) (rl *RunLoger, err error) {
 
 // WriteLog 追加一条Log，按 INFO 级别处理
 func (rl *RunLoger) WriteLog(l string) (err error) {
-	return rl.LogEntry(NewEntry(LEVEL_INFO, l))
+	return rl.WriteLogEntry(NewLogEntry(LOG_LEVEL_INFO, l))
 }
 
 // LogEntry 追加一条结构化日志
-func (rl *RunLoger) LogEntry(e Entry) (err error) {
+func (rl *RunLoger) WriteLogEntry(e LogEntry) (err error) {
 	if e.Level < rl.GetLevel() {
 		return nil
 	}
-	line, ferr := e.Line(Format(atomic.LoadInt32(&rl.format)))
+	line, ferr := e.Line(LogFormat(atomic.LoadInt32(&rl.format)))
 	if ferr != nil {
 		line = e.Text()
 	}
@@ -66,17 +66,17 @@ func (rl *RunLoger) LogEntry(e Entry) (err error) {
 }
 
 // SetLevel 设置最低输出级别
-func (rl *RunLoger) SetLevel(l Level) {
+func (rl *RunLoger) SetLevel(l LogLevel) {
 	atomic.StoreInt32(&rl.level, int32(l))
 }
 
 // GetLevel 查看最低输出级别
-func (rl *RunLoger) GetLevel() Level {
-	return Level(atomic.LoadInt32(&rl.level))
+func (rl *RunLoger) GetLevel() LogLevel {
+	return LogLevel(atomic.LoadInt32(&rl.level))
 }
 
 // SetFormat 设置输出格式
-func (rl *RunLoger) SetFormat(f Format) {
+func (rl *RunLoger) SetFormat(f LogFormat) {
 	atomic.StoreInt32(&rl.format, int32(f))
 }
 

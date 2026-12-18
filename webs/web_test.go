@@ -259,17 +259,17 @@ func TestGetIPTrustProxy(t *testing.T) {
 	req, _ := http.NewRequest("GET", "/", nil)
 	req.RemoteAddr = "10.1.2.3:5678"
 	req.Header.Set("X-Real-IP", "1.2.3.4")
-	if ip, err := w.getIP(req); err != nil || ip != "10.1.2.3" {
+	if ip, err := w.getIp(req); err != nil || ip != "10.1.2.3" {
 		t.Fatalf("默认不信任代理头，应拿到 %s，实际 %s %v", "10.1.2.3", ip, err)
 	}
 	w2 := newTestWeb(t, map[string]interface{}{"port": "0", "trust_proxy": true})
-	if ip, _ := w2.getIP(req); ip != "1.2.3.4" {
+	if ip, _ := w2.getIp(req); ip != "1.2.3.4" {
 		t.Fatalf("开启信任代理后应使用 X-Real-IP，实际 %s", ip)
 	}
 	req.Header.Del("X-Real-IP")
 	// 多跳时取最右（紧邻的代理追加的），最左侧是客户端可伪造的
 	req.Header.Set("X-Forwarded-For", "5.6.7.8, 9.9.9.9")
-	if ip, _ := w2.getIP(req); ip != "9.9.9.9" {
+	if ip, _ := w2.getIp(req); ip != "9.9.9.9" {
 		t.Fatalf("X-Forwarded-For 解析错误: %s", ip)
 	}
 }

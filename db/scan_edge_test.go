@@ -8,22 +8,22 @@ import (
 )
 
 // 传 nil ctx 不应该 panic（老代码里 context.WithCancel(nil) 会直接崩）
-func TestInTxNilContext(t *testing.T) {
+func TestRunTransactionNilContext(t *testing.T) {
 	d := openFake(t)
-	err := d.InTx(nil, func(ctx context.Context, tx *Tx) error {
+	err := d.RunTransaction(nil, func(ctx context.Context, tx *Transaction) error {
 		if ctx == nil {
 			t.Fatal("事务函数拿到的 context 不应为 nil")
 		}
 		return nil
 	})
 	if err != nil {
-		t.Fatalf("nil ctx 的 InTx 失败: %v", err)
+		t.Fatalf("nil ctx 的 RunTransaction 失败: %v", err)
 	}
 }
 
-func TestInTxNilFunc(t *testing.T) {
+func TestRunTransactionNilFunc(t *testing.T) {
 	d := openFake(t)
-	if err := d.InTx(context.Background(), nil); err == nil {
+	if err := d.RunTransaction(context.Background(), nil); err == nil {
 		t.Fatal("nil 事务函数应返回错误而不是 panic")
 	}
 }

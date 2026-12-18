@@ -35,15 +35,15 @@
 > `trust_proxy` 默认关闭是有意的：旧实现无条件采信 `X-Forward-For`（拼写也是错的），任何人都能伪造访问者 IP。现在只有显式开启才读这些头，`X-Real-IP` 优先，其次取 `X-Forwarded-For` **最右侧**那一跳（最左侧是客户端自己写的，可以随便伪造）。
 
 > `trust_proxy` 开启后，客户端地址的取值顺序是：`X-Real-IP` → `X-Forwarded-For`（按 `xff_mode` 取一端）→ TCP 对端。
-> 需要"谁经过哪些代理"这种完整信息时，别自己去解析头，直接用 `ClientIPChain(r)` 或 `Runtime.IPChain`：
+> 需要"谁经过哪些代理"这种完整信息时，别自己去解析头，直接用 `GetClientIpChain(r)` 或 `Runtime.IpChain`：
 >
 > ```go
 > // 在 Floor 里
-> fmt.Println(f.Rt.RemoteIP)   // 按规则选出的客户端地址
-> fmt.Println(f.Rt.IPChain)    // []string{"1.1.1.1","2.2.2.2","10.1.2.3"}，最后一项是直连对端
+> fmt.Println(f.Rt.RemoteIp)   // 按规则选出的客户端地址
+> fmt.Println(f.Rt.IpChain)    // []string{"1.1.1.1","2.2.2.2","10.1.2.3"}，最后一项是直连对端
 > ```
 >
-> `IPChain` 只在 `trust_proxy` 开启时包含代理头里的内容，否则只有对端地址；连续重复的地址会合并。
+> `IpChain` 只在 `trust_proxy` 开启时包含代理头里的内容，否则只有对端地址；连续重复的地址会合并。
 > 想让访问日志也带上整条链路，配 `visitlog_chain: true`。
 
 > `max_body` 建议在有上传接口时配一个值。不配的话 `ParseMultipartForm(32MB)` 只限制内存部分，超出的大文件会落到临时目录，磁盘会被写满。
@@ -373,3 +373,15 @@ route_tree.AddNode("自动跳转", "jump", &webs.MoveToFloor{Url: "/Admin/login"
 ```
 
 执行到该节点时直接给浏览器发 303。多数情况下用不到，主要是给"根路径跳到登录页"这类需求准备的。
+
+## 可运行示例
+
+| 示例 | 演示什么 |
+| --- | --- |
+| `ExampleNewWeb` | 最小站点：根节点 + 子节点，`port:"0"` 让系统分配端口 |
+| `ExampleNodeTree_AddStatic` | 挂静态目录，`/static/../etc/passwd` 被挡成 404 |
+| `ExampleWeb_GetClientIpChain` | trust_proxy + xff_mode 下 RemoteIp 与完整链路 |
+
+```bash
+go test -run Example -v ./webs
+```

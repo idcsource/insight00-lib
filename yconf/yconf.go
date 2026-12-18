@@ -3,8 +3,6 @@
 // Stephen Fire Meditation Qin [ 火志溟 ] -> stephenfmqin@gmail.com
 // This source code is governed by GNU LGPL v3 license
 
-// The configure use YAML
-
 package yconf
 
 import (

@@ -83,3 +83,16 @@ mux 是新的一种连接类型（握手时发 `SEND_STAT_CONN_MUX`），老客�
 `nst` 里的 `Uint64ToBytes`、`BytesToInt64` 等函数保留是为了兼容旧调用，实现已经统一委托给 `iendecode`，
 只多了一个"长度不够返回 0"的守卫（`iendecode` 的版本直接交给 `binary.BigEndian`，长度不够会 panic）。
 需要严格判断数据完整性的场景，请用 `Transmission` 的 `GetXxx` 方法，它们会返回 `error`。
+
+## 可运行示例
+
+| 示例 | 演示什么 |
+| --- | --- |
+| `ExampleNewServer` | 起一个短连接服务端 + 客户端一问一答 |
+| `ExampleNewClientL` | 长连接池化复用，NowCount 恒为 1 |
+| `ExampleConnExec_SendStruct` | 收发结构体（gob 编码） |
+| `ExampleServer_SetMuxHandler` | 多路复用：并发 Call 各自配对 |
+
+```bash
+go test -run Example -v ./nst
+```

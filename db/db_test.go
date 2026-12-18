@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"database/sql/driver"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -12,7 +13,7 @@ import (
 
 func openFake(t *testing.T) *DB {
 	t.Helper()
-	d, err := Open(Config{Driver: "fakedb", DSN: "x", QueryTimeout: time.Second, Retry: 1, RetryBackoff: time.Millisecond})
+	d, err := NewDB(Config{Driver: "fakedb", DSN: "x", QueryTimeout: time.Second, Retry: 1, RetryBackoff: time.Millisecond})
 	if err != nil {
 		t.Fatalf("打开失败: %v", err)
 	}
@@ -21,10 +22,10 @@ func openFake(t *testing.T) *DB {
 }
 
 func TestConfigValidateAndNormalize(t *testing.T) {
-	if _, err := Open(Config{Driver: "", DSN: "x"}); err == nil {
+	if _, err := NewDB(Config{Driver: "", DSN: "x"}); err == nil {
 		t.Fatal("缺 Driver 应报错")
 	}
-	if _, err := Open(Config{Driver: "fakedb"}); err == nil {
+	if _, err := NewDB(Config{Driver: "fakedb"}); err == nil {
 		t.Fatal("缺 DSN 应报错")
 	}
 	d := openFake(t)
@@ -36,7 +37,7 @@ func TestConfigValidateAndNormalize(t *testing.T) {
 		t.Fatalf("连接存活时间默认值不对: %+v", c)
 	}
 	// 空闲连接数不能超过最大连接数
-	d2, _ := Open(Config{Driver: "fakedb", DSN: "x", MaxOpenConns: 5, MaxIdleConns: 50})
+	d2, _ := NewDB(Config{Driver: "fakedb", DSN: "x", MaxOpenConns: 5, MaxIdleConns: 50})
 	defer d2.Close()
 	if d2.Config().MaxIdleConns != 5 {
 		t.Fatalf("MaxIdleConns 应被夹到 5，实际 %d", d2.Config().MaxIdleConns)
@@ -141,11 +142,11 @@ func TestExecAffected(t *testing.T) {
 	}
 }
 
-func TestInTxCommitAndRollback(t *testing.T) {
+func TestRunTransactionCommitAndRollback(t *testing.T) {
 	resetFake()
 	d := openFake(t)
 
-	if err := d.InTx(context.Background(), func(ctx context.Context, tx *Tx) error {
+	if err := d.RunTransaction(context.Background(), func(ctx context.Context, tx *Transaction) error {
 		_, err := tx.Exec(ctx, "insert into t values(1)")
 		return err
 	}); err != nil {
@@ -158,7 +159,7 @@ func TestInTxCommitAndRollback(t *testing.T) {
 
 	resetFake()
 	want := errors.New("业务失败")
-	if err := d.InTx(context.Background(), func(ctx context.Context, tx *Tx) error {
+	if err := d.RunTransaction(context.Background(), func(ctx context.Context, tx *Transaction) error {
 		return want
 	}); err != want {
 		t.Fatalf("应原样返回业务错误，实际 %v", err)
@@ -169,7 +170,7 @@ func TestInTxCommitAndRollback(t *testing.T) {
 	}
 }
 
-func TestInTxPanicRollback(t *testing.T) {
+func TestRunTransactionPanicRollback(t *testing.T) {
 	resetFake()
 	d := openFake(t)
 	func() {
@@ -178,7 +179,7 @@ func TestInTxPanicRollback(t *testing.T) {
 				t.Fatal("panic 应该继续抛出去")
 			}
 		}()
-		d.InTx(context.Background(), func(ctx context.Context, tx *Tx) error {
+		d.RunTransaction(context.Background(), func(ctx context.Context, tx *Transaction) error {
 			panic("boom")
 		})
 	}()
@@ -188,11 +189,11 @@ func TestInTxPanicRollback(t *testing.T) {
 	}
 }
 
-func TestInTxRetryOnDeadlock(t *testing.T) {
+func TestRunTransactionWithRetryOnDeadlock(t *testing.T) {
 	resetFake()
 	d := openFake(t) // Retry=1
 	calls := 0
-	err := d.InTxRetry(context.Background(), func(ctx context.Context, tx *Tx) error {
+	err := d.RunTransactionWithRetry(context.Background(), func(ctx context.Context, tx *Transaction) error {
 		calls++
 		if calls == 1 {
 			return errors.New("Error 1213: Deadlock found when trying to get lock")
@@ -280,5 +281,28 @@ func TestCanceledContext(t *testing.T) {
 	cancel()
 	if _, err := d.Query(ctx, "select 1"); err == nil {
 		t.Fatal("已取消的 ctx 应返回错误")
+	}
+}
+
+func TestConfigFromJSON(t *testing.T) {
+	// 配置文件里的 database 节点：键名是 snake_case，时长是纳秒整数
+	raw := `{"driver":"pgx","dsn":"postgres://x","max_open_conns":30,"max_idle_conns":15,
+		"conn_max_lifetime":1800000000000,"conn_max_idle_time":300000000000,
+		"query_timeout":10000000000,"ping_timeout":5000000000,"retry":3,"retry_backoff":50000000}`
+	var cfg Config
+	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
+		t.Fatalf("解析失败: %v", err)
+	}
+	if cfg.Driver != "pgx" || cfg.MaxOpenConns != 30 || cfg.MaxIdleConns != 15 || cfg.Retry != 3 {
+		t.Fatalf("基础字段不对: %+v", cfg)
+	}
+	if cfg.ConnMaxLifetime != 30*time.Minute || cfg.ConnMaxIdleTime != 5*time.Minute {
+		t.Fatalf("时长字段不对: %v / %v", cfg.ConnMaxLifetime, cfg.ConnMaxIdleTime)
+	}
+	if cfg.QueryTimeout != 10*time.Second || cfg.PingTimeout != 5*time.Second || cfg.RetryBackoff != 50*time.Millisecond {
+		t.Fatalf("超时字段不对: %v / %v / %v", cfg.QueryTimeout, cfg.PingTimeout, cfg.RetryBackoff)
+	}
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("归一化后应合法: %v", err)
 	}
 }

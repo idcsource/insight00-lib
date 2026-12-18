@@ -17,8 +17,8 @@ type Logser interface {
 // Logser 保持原样，老的调用方不受影响。
 type StructuredLogser interface {
 	Logser
-	LogEntry(e Entry) (err error) // 写一条结构化日志
-	SetLevel(l Level)             // 设置最低输出级别
-	GetLevel() Level              // 查看最低输出级别
-	SetFormat(f Format)           // 设置输出格式（文本/JSON）
+	WriteLogEntry(e LogEntry) (err error) // 写一条结构化日志
+	SetLevel(l LogLevel)                  // 设置最低输出级别
+	GetLevel() LogLevel                   // 查看最低输出级别
+	SetFormat(f LogFormat)                // 设置输出格式（文本/JSON）
 }

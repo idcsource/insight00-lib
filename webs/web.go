@@ -417,7 +417,7 @@ func (web *Web) logf(format string, args ...interface{}) {
 	msg := fmt.Sprintf(format, args...)
 	if web.log != nil {
 		// 这里记的都是错误/异常，按 ERROR 级别写；老实现只实现了 WriteLog 也能正常工作
-		if err := logs.Write(web.log, logs.LEVEL_ERROR, msg, nil); err == nil {
+		if err := logs.WriteLogEntry(web.log, logs.LOG_LEVEL_ERROR, msg, nil); err == nil {
 			return
 		}
 	}
@@ -490,10 +490,10 @@ func (web *Web) ServeHTTP(httpw http.ResponseWriter, httpr *http.Request) {
 		Log:          web.log,
 	}
 	// 客户端地址与完整链路，Floor 里可以直接用，不用再自己解析代理头
-	if ip, e := web.getIP(httpr); e == nil {
-		rt.RemoteIP = ip
+	if ip, e := web.getIp(httpr); e == nil {
+		rt.RemoteIp = ip
 	}
-	rt.IPChain = web.ClientIPChain(httpr)
+	rt.IpChain = web.GetClientIpChain(httpr)
 
 	// 访问日志：注册在 recover 之前、执行在 recover 之后，
 	// 顺序不要调换（defer 是后进先出）。
@@ -592,9 +592,9 @@ func (web *Web) notFoundFloor() FloorInterface {
 }
 
 // 获取IP的内部函数。只有配置了 trust_proxy 才会采信代理头，避免被伪造。
-func (web *Web) getIP(r *http.Request) (string, error) {
+func (web *Web) getIp(r *http.Request) (string, error) {
 	if web.trust_proxy == true {
-		if ip := parseIPHeader(r.Header.Get("X-Real-IP")); ip != "" {
+		if ip := parseIpHeader(r.Header.Get("X-Real-IP")); ip != "" {
 			return ip, nil
 		}
 		// X-Forwarded-For 是 "客户端, 代理1, 代理2" 这样一路追加出来的。
@@ -620,7 +620,7 @@ func (web *Web) pickFromXFF(r *http.Request) string {
 		// 兼容老行为：从左往右取第一个合法地址（可被客户端伪造）
 		for _, one := range all {
 			for _, part := range strings.Split(one, ",") {
-				if ip := parseIPHeader(part); ip != "" {
+				if ip := parseIpHeader(part); ip != "" {
 					return ip
 				}
 			}
@@ -631,7 +631,7 @@ func (web *Web) pickFromXFF(r *http.Request) string {
 	for i := len(all) - 1; i >= 0; i-- {
 		parts := strings.Split(all[i], ",")
 		for j := len(parts) - 1; j >= 0; j-- {
-			if ip := parseIPHeader(parts[j]); ip != "" {
+			if ip := parseIpHeader(parts[j]); ip != "" {
 				return ip
 			}
 		}
@@ -639,39 +639,39 @@ func (web *Web) pickFromXFF(r *http.Request) string {
 	return ""
 }
 
-// ClientIPChain 返回完整的来源链路，顺序为从最左（客户端自称）到最右（直连对端）。
+// GetClientIpChain 返回完整的来源链路，顺序为从最左（客户端自称）到最右（直连对端）。
 // 最后一项永远是 TCP 对端地址，前面的是各级代理追加的。
 // 不信任代理头时只返回对端地址。
-func (web *Web) ClientIPChain(r *http.Request) (chain []string) {
+func (web *Web) GetClientIpChain(r *http.Request) (chain []string) {
 	if web.trust_proxy {
 		for _, one := range r.Header.Values("X-Forwarded-For") {
 			for _, part := range strings.Split(one, ",") {
-				if ip := parseIPHeader(part); ip != "" {
-					chain = appendIPChain(chain, ip)
+				if ip := parseIpHeader(part); ip != "" {
+					chain = appendIpChain(chain, ip)
 				}
 			}
 		}
-		if ip := parseIPHeader(r.Header.Get("X-Real-IP")); ip != "" {
-			chain = appendIPChain(chain, ip)
+		if ip := parseIpHeader(r.Header.Get("X-Real-IP")); ip != "" {
+			chain = appendIpChain(chain, ip)
 		}
 	}
 	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
 		if ip := net.ParseIP(host); ip != nil {
-			chain = appendIPChain(chain, ip.String())
+			chain = appendIpChain(chain, ip.String())
 		}
 	}
 	return chain
 }
 
-// appendIPChain 追加地址，连续重复的只留一个（多层代理常把同一地址写两遍）
-func appendIPChain(chain []string, ip string) []string {
+// appendIpChain 追加地址，连续重复的只留一个（多层代理常把同一地址写两遍）
+func appendIpChain(chain []string, ip string) []string {
 	if len(chain) > 0 && chain[len(chain)-1] == ip {
 		return chain
 	}
 	return append(chain, ip)
 }
 
-func parseIPHeader(s string) string {
+func parseIpHeader(s string) string {
 	ip := net.ParseIP(strings.TrimSpace(s))
 	if ip == nil {
 		return ""
@@ -684,7 +684,7 @@ func (web *Web) ToVisitLog(r *http.Request, rt Runtime, stat string) {
 	if web.visit_log == false {
 		return
 	}
-	ip, err := web.getIP(r)
+	ip, err := web.getIp(r)
 	if err != nil {
 		ip = "0.0.0.0"
 	}
@@ -692,7 +692,7 @@ func (web *Web) ToVisitLog(r *http.Request, rt Runtime, stat string) {
 		" : " + logField(r.Host) + " : " + logField(rt.AllRoutePath) +
 		" : " + logField(r.UserAgent()) + " : " + logField(stat)
 	if web.visitlog_chain {
-		chain := web.ClientIPChain(r)
+		chain := web.GetClientIpChain(r)
 		if len(chain) > 0 {
 			line += " : chain=" + logField(strings.Join(chain, ">"))
 		}

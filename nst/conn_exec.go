@@ -6,6 +6,7 @@
 package nst
 
 import (
+	"errors"
 	"net"
 	"time"
 )
@@ -54,6 +55,22 @@ func (c *ConnExec) SendData(data []byte) (err error) {
 
 func (c *ConnExec) GetData() (data []byte, err error) {
 	return c.Transmission.GetData()
+}
+
+// SendStruct 发送一个结构体，内部转成 gob，对端必须用 GetStruct 接收
+func (c *ConnExec) SendStruct(stru interface{}) (err error) {
+	if c.Transmission == nil {
+		return errors.New("nst[ConnExec]SendStruct: 连接为空")
+	}
+	return c.Transmission.SendStruct(stru)
+}
+
+// GetStruct 接收一个结构体，必须传指针，且类型与对端发送时一致
+func (c *ConnExec) GetStruct(stru interface{}) (err error) {
+	if c.Transmission == nil {
+		return errors.New("nst[ConnExec]GetStruct: 连接为空")
+	}
+	return c.Transmission.GetStruct(stru)
 }
 
 func (c *ConnExec) SendClose() (err error) {

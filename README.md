@@ -37,3 +37,65 @@ cd webs && GOWORK=off go build ./...
 ```
 
 `github.com/idcsource/insight00-lib/*` 这些 import 指向的就是本仓库内的目录，不需要联网拉取。
+
+## 文档与示例
+
+每个 module 目录下都有一份 `README.md`，写清了该包的定位、API 速查、常见坑，以及
+`example_test.go` 里每个可运行示例演示的东西。示例带 `// Output:` 注释，`go test` 会逐字比对输出，
+所以它们既是文档也是回归测试：
+
+```bash
+cd base && go test -run Example -v      # 只看示例
+cd base && go test -race -count=1 ./... # 全部用例
+```
+
+| module | 示例数量 | 覆盖内容 |
+| --- | --- | --- |
+| `base` | 10 | 输入校验、路径、命令行切分、随机与散列、AES-GCM |
+| `iendecode` | 6 | 定长转换、切片/map 带类型名转换、gob、JSON |
+| `jconf` | 6 | 读写节点、枚举、子树、整树映射结构体 |
+| `yconf` | 4 | 同 jconf，外加 YAML 输出 |
+| `logs` | 6 | 文件日志、级别、格式、结构化字段、环形日志 |
+| `nst` | 4 | 短连接、长连接、结构体收发、多路复用 |
+| `webs` | 3 | 最小站点、静态目录、客户端 IP 与来源链路 |
+| `db` | 8 | 建池、查询、扫描、事务、重试、健康检查 |
+
+## 在你自己的项目里引用
+
+这些 import 路径就是本仓库内的目录，不需要联网：
+
+```go
+import (
+	"github.com/idcsource/insight00-lib/base"
+	"github.com/idcsource/insight00-lib/webs"
+)
+```
+
+工程目录通常长这样（`insight00-lib` 与业务工程 `insight00` 同级）：
+
+```
+Insight00/
+├── insight00/           业务工程
+│   ├── src/little_web/  源码
+│   ├── build_xxx.sh     构建脚本
+│   └── bin/             产物
+└── insight00-lib/       本库
+```
+
+业务工程的 `go.mod` 里用 `replace` 指过去即可，主版本号不影响：
+
+```go
+require github.com/idcsource/insight00-lib/webs v0.0.0
+
+replace (
+	github.com/idcsource/insight00-lib/base      => ../../insight00-lib/base
+	github.com/idcsource/insight00-lib/iendecode => ../../insight00-lib/iendecode
+	github.com/idcsource/insight00-lib/jconf     => ../../insight00-lib/jconf
+	github.com/idcsource/insight00-lib/logs      => ../../insight00-lib/logs
+	github.com/idcsource/insight00-lib/nst       => ../../insight00-lib/nst
+	github.com/idcsource/insight00-lib/webs      => ../../insight00-lib/webs
+)
+```
+
+只 `require` 你实际用到的包；没用到的不用写。
+

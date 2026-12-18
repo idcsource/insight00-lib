@@ -97,7 +97,7 @@ var fieldTypeText = map[FieldType]string{
 	FIELD_FORM_REGULAR: "正则", FIELD_FORM_JSON: "JSON",
 }
 
-// Format 返回类型的可读名字
+// LogFormat 返回类型的可读名字
 func (f FieldType) String() string {
 	if s, ok := fieldTypeText[f]; ok {
 		return s

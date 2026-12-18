@@ -279,7 +279,7 @@ func (s *Server) logf(format string, args ...interface{}) {
 	if s.elogs == nil {
 		return
 	}
-	_ = logs.Write(s.elogs, logs.LEVEL_INFO, fmt.Sprintf(format, args...), nil)
+	_ = logs.WriteLogEntry(s.elogs, logs.LOG_LEVEL_INFO, fmt.Sprintf(format, args...), nil)
 }
 
 // logErr 记录错误，EOF 这种对端正常断开的情况不记
@@ -290,7 +290,7 @@ func (s *Server) logErr(prefix string, err error) {
 	if s.elogs == nil {
 		return
 	}
-	_ = logs.Write(s.elogs, logs.LEVEL_ERROR, prefix, map[string]interface{}{"err": err.Error()})
+	_ = logs.WriteLogEntry(s.elogs, logs.LOG_LEVEL_ERROR, prefix, map[string]interface{}{"err": err.Error()})
 }
 
 func (s *Server) doConnect(raw net.Conn) {

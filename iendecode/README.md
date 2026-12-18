@@ -45,7 +45,7 @@ v, err := iendecode.BytesToSingle("int64", b) // v 是 interface{}，需要断�
 | 函数 | 用途 |
 | --- | --- |
 | `SingleToBytes(type, data)` / `BytesToSingle(type, b)` | 单个值 |
-| `SliceToBytes(type, slice)` / `BytesToSlice(type, b)` | 切片，`type` 写元素类型即可 |
+| `SliceToBytes(type, slice)` / `BytesToSlice(type, b)` | 切片，`type` 要写成 `[]元素类型`，如 `[]int64` |
 | `MapToBytes(type, m)` / `BytesToMap(type, b)` | map，`type` 写 `map[string]xxx` |
 
 `SingleToBytes` 支持的类型名：
@@ -79,3 +79,18 @@ gob 适合进程间传结构体，JSON 适合跨语言；`ToBinary` 只适合字
 - 编码结果长度是确定的，字节数见上表。
 - 解码是**不做长度校验**的，调用方负责。`BytesToSingle` / `BytesToSlice` / `BytesToMap` 会返回错误而不是 panic。
 - 旧实现里 `float32`/`float64`/`complex` 的解码必定出错、`data.(int64)` 遇到 `int` 会 panic、`[]time.Time` 按固定 15 字节读但实际是 16 字节，这些都已修正并有对应用例。
+
+## 可运行示例
+
+| 示例 | 演示什么 |
+| --- | --- |
+| `ExampleInt64ToBytes` | 定长大端转换与长度 |
+| `ExampleUint32ToBytes` | 手写一帧：长度前缀 + 内容 |
+| `ExampleSingleToBytes` | 带类型名的通用转换，返回值要断言 |
+| `ExampleSliceToBytes` | 切片的 type 必须写 `[]string` 这种完整形式 |
+| `ExampleStructGobBytes` | gob 往返结构体 |
+| `ExampleStructToJson` | JSON 往返，适合跨语言 |
+
+```bash
+go test -run Example -v ./iendecode
+```

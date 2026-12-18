@@ -3,7 +3,6 @@
 // Stephen Fire Meditation Qin [ 火志溟 ] -> firemeditation@gmail.com
 // This source code is governed by GNU LGPL v3 license
 
-// 一个HTTP服务器的实现
 package webs
 
 import (
@@ -126,8 +125,8 @@ type Runtime struct {
 	UrlRequest   map[string]string //Url请求的整理，风格为:id=1/:type=notype
 	Log          logs.Logser       // 日志
 
-	RemoteIP string   // 客户端 IP，按 xff_mode 的规则从代理头里取出来的
-	IPChain  []string // 完整来源链路，从最左（客户端自称）到最右（直连对端）
+	RemoteIp string   // 客户端 IP，按 xff_mode 的规则从代理头里取出来的
+	IpChain  []string // 完整来源链路，从最左（客户端自称）到最右（直连对端）
 }
 
 // FloorInterface 此为控制器接口的定义

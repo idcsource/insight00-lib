@@ -9,20 +9,20 @@ import (
 )
 
 func TestParseLevel(t *testing.T) {
-	cases := map[string]Level{"debug": LEVEL_DEBUG, "INFO": LEVEL_INFO, "warn": LEVEL_WARN,
-		"warning": LEVEL_WARN, "error": LEVEL_ERROR, "fatal": LEVEL_FATAL}
+	cases := map[string]LogLevel{"debug": LOG_LEVEL_DEBUG, "INFO": LOG_LEVEL_INFO, "warn": LOG_LEVEL_WARN,
+		"warning": LOG_LEVEL_WARN, "error": LOG_LEVEL_ERROR, "fatal": LOG_LEVEL_FATAL}
 	for in, want := range cases {
-		if got, err := ParseLevel(in); err != nil || got != want {
+		if got, err := ParseLogLevel(in); err != nil || got != want {
 			t.Fatalf("%q => %v %v", in, got, err)
 		}
 	}
-	if _, err := ParseLevel("nope"); err == nil {
+	if _, err := ParseLogLevel("nope"); err == nil {
 		t.Fatal("未知级别应报错")
 	}
 }
 
 func TestEntryFormat(t *testing.T) {
-	e := NewEntry(LEVEL_WARN, "磁盘快满了").
+	e := NewLogEntry(LOG_LEVEL_WARN, "磁盘快满了").
 		WithField("path", "/data").
 		WithField("percent", 91)
 	txt := e.Text()
@@ -59,11 +59,11 @@ func TestFileLogerStructured(t *testing.T) {
 	}
 	defer fl.Close()
 
-	fl.SetFormat(FORMAT_JSON)
-	fl.SetLevel(LEVEL_INFO)
-	fl.LogEntry(NewEntry(LEVEL_DEBUG, "这条不该出现"))
-	fl.LogEntry(NewEntry(LEVEL_INFO, "启动完成").WithField("port", 8080))
-	fl.LogEntry(NewEntry(LEVEL_ERROR, "连接失败").WithFields(map[string]interface{}{"err": "timeout"}))
+	fl.SetFormat(LOG_FORMAT_JSON)
+	fl.SetLevel(LOG_LEVEL_INFO)
+	fl.WriteLogEntry(NewLogEntry(LOG_LEVEL_DEBUG, "这条不该出现"))
+	fl.WriteLogEntry(NewLogEntry(LOG_LEVEL_INFO, "启动完成").WithField("port", 8080))
+	fl.WriteLogEntry(NewLogEntry(LOG_LEVEL_ERROR, "连接失败").WithFields(map[string]interface{}{"err": "timeout"}))
 	if err := fl.Flush(); err != nil {
 		t.Fatal(err)
 	}
@@ -86,9 +86,9 @@ func TestFileLogerStructured(t *testing.T) {
 
 func TestRunLogerStructured(t *testing.T) {
 	rl, _ := NewRunLoger(4)
-	rl.SetLevel(LEVEL_WARN)
+	rl.SetLevel(LOG_LEVEL_WARN)
 	rl.WriteLog("info 也要写") // WriteLog 是 INFO，会被过滤
-	rl.LogEntry(NewEntry(LEVEL_ERROR, "出错了").WithField("code", 500))
+	rl.WriteLogEntry(NewLogEntry(LOG_LEVEL_ERROR, "出错了").WithField("code", 500))
 	logs, _ := rl.ReadLogs()
 	if len(logs) != 1 {
 		t.Fatalf("应只有1条，实际 %v", logs)
@@ -115,14 +115,14 @@ func (p *plainLoger) Close() {}
 
 func TestWriteHelperFallback(t *testing.T) {
 	p := &plainLoger{}
-	if err := Write(p, LEVEL_WARN, "hello", map[string]interface{}{"a": 1}); err != nil {
+	if err := WriteLogEntry(p, LOG_LEVEL_WARN, "hello", map[string]interface{}{"a": 1}); err != nil {
 		t.Fatal(err)
 	}
 	if len(p.lines) != 1 || strings.Contains(p.lines[0], "[WARN]") == false || strings.Contains(p.lines[0], "a=1") == false {
 		t.Fatalf("退化写入不对: %v", p.lines)
 	}
 	// nil logger 不应 panic
-	if err := Write(nil, LEVEL_INFO, "x", nil); err != nil {
+	if err := WriteLogEntry(nil, LOG_LEVEL_INFO, "x", nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -134,7 +134,7 @@ func TestFileLogerConcurrentStructured(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer fl.Close()
-	fl.SetFormat(FORMAT_JSON)
+	fl.SetFormat(LOG_FORMAT_JSON)
 
 	var wg sync.WaitGroup
 	for i := 0; i < 8; i++ {
@@ -142,7 +142,7 @@ func TestFileLogerConcurrentStructured(t *testing.T) {
 		go func(n int) {
 			defer wg.Done()
 			for j := 0; j < 20; j++ {
-				fl.LogEntry(NewEntry(LEVEL_INFO, "并发").WithField("n", n))
+				fl.WriteLogEntry(NewLogEntry(LOG_LEVEL_INFO, "并发").WithField("n", n))
 			}
 		}(i)
 	}

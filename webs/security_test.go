@@ -130,7 +130,7 @@ func TestXFFUsesRightmostHop(t *testing.T) {
 	req, _ := http.NewRequest("GET", "/", nil)
 	req.RemoteAddr = "10.1.2.3:5678"
 	req.Header.Set("X-Forwarded-For", "1.1.1.1, 2.2.2.2, 10.1.2.3")
-	ip, err := w.getIP(req)
+	ip, err := w.getIp(req)
 	if err != nil {
 		t.Fatalf("取 IP 失败: %v", err)
 	}
@@ -239,12 +239,12 @@ func TestXFFModeLeft(t *testing.T) {
 	req, _ := http.NewRequest("GET", "/", nil)
 	req.RemoteAddr = "10.1.2.3:5678"
 	req.Header.Set("X-Forwarded-For", "1.1.1.1, 2.2.2.2, 10.1.2.3")
-	if ip, _ := w.getIP(req); ip != "1.1.1.1" {
+	if ip, _ := w.getIp(req); ip != "1.1.1.1" {
 		t.Fatalf("xff_mode=left 应取最左，实际 %s", ip)
 	}
 
 	w2 := newTestWeb(t, map[string]interface{}{"port": "0", "trust_proxy": true})
-	if ip, _ := w2.getIP(req); ip != "10.1.2.3" {
+	if ip, _ := w2.getIp(req); ip != "10.1.2.3" {
 		t.Fatalf("默认应取最右，实际 %s", ip)
 	}
 }
@@ -257,7 +257,7 @@ func TestClientIPChain(t *testing.T) {
 	req.Header.Add("X-Forwarded-For", "1.1.1.1, 2.2.2.2")
 	req.Header.Add("X-Forwarded-For", "2.2.2.2, 9.9.9.9")
 
-	chain := w.ClientIPChain(req)
+	chain := w.GetClientIpChain(req)
 	want := []string{"1.1.1.1", "2.2.2.2", "9.9.9.9", "10.1.2.3"}
 	if len(chain) != len(want) {
 		t.Fatalf("链路长度不对: %#v", chain)
@@ -270,7 +270,7 @@ func TestClientIPChain(t *testing.T) {
 
 	// 不信任代理头时只留对端地址
 	w2 := newTestWeb(t, map[string]interface{}{"port": "0"})
-	chain2 := w2.ClientIPChain(req)
+	chain2 := w2.GetClientIpChain(req)
 	if len(chain2) != 1 || chain2[0] != "10.1.2.3" {
 		t.Fatalf("不信任代理时只应返回对端地址，实际 %#v", chain2)
 	}
@@ -306,7 +306,7 @@ func TestVisitLogChain(t *testing.T) {
 	}
 }
 
-// Runtime 里的 RemoteIP / IPChain 要填好，Floor 不用自己解析
+// Runtime 里的 RemoteIp / IpChain 要填好，Floor 不用自己解析
 func TestRuntimeClientIPFilled(t *testing.T) {
 	var got Runtime
 	w := newTestWeb(t, map[string]interface{}{"port": "0", "trust_proxy": true})
@@ -322,11 +322,11 @@ func TestRuntimeClientIPFilled(t *testing.T) {
 	}
 	resp.Body.Close()
 
-	if got.RemoteIP != "2.2.2.2" {
-		t.Fatalf("RemoteIP 应是 %s，实际 %q", "2.2.2.2", got.RemoteIP)
+	if got.RemoteIp != "2.2.2.2" {
+		t.Fatalf("RemoteIp 应是 %s，实际 %q", "2.2.2.2", got.RemoteIp)
 	}
-	if len(got.IPChain) < 2 {
-		t.Fatalf("IPChain 应至少包含两跳，实际 %#v", got.IPChain)
+	if len(got.IpChain) < 2 {
+		t.Fatalf("IpChain 应至少包含两跳，实际 %#v", got.IpChain)
 	}
 }
 

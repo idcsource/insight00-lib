@@ -14,7 +14,7 @@
 //		"github.com/idcsource/insight00-lib/db"
 //	)
 //
-//	d, err := db.OpenPing(ctx, db.Config{Driver: "pgx", DSN: dsn, MaxOpenConns: 20})
+//	d, err := db.NewDBPing(ctx, db.Config{Driver: "pgx", DSN: dsn, MaxOpenConns: 20})
 //	defer d.Close()
 //
 //	type User struct {
@@ -33,18 +33,26 @@ import (
 	"time"
 )
 
-// Config 连接配置
+// Config 连接配置。
+//
+// 带 json/yaml tag，所以既能手写构造，也能直接从一个配置节点读出来：
+//
+//	var dbconf db.Config
+//	conf.GetStruct("database", &dbconf)   // jconf / yconf 都适用
+//
+// 时长字段（ConnMaxLifetime 等）单位是纳秒，写 10 秒就是 10000000000；
+// 配置里不方便写长数字的话，读完再在代码里覆盖成 time.Second 的倍数。
 type Config struct {
-	Driver          string        // 驱动名，如 pgx / mysql / sqlite
-	DSN             string        // 连接串
-	MaxOpenConns    int           // 最大连接数，0 表示用默认值
-	MaxIdleConns    int           // 最大空闲连接数，0 表示跟 MaxOpenConns 一样
-	ConnMaxLifetime time.Duration // 连接最长存活时间
-	ConnMaxIdleTime time.Duration // 连接最长空闲时间
-	QueryTimeout    time.Duration // 单条语句默认超时，0 表示不限
-	PingTimeout     time.Duration // 连接检查超时
-	Retry           int           // 可重试错误的额外重试次数
-	RetryBackoff    time.Duration // 重试基础间隔（指数退避）
+	Driver          string        `json:"driver" yaml:"driver"`                         // 驱动名，如 pgx / mysql / sqlite
+	DSN             string        `json:"dsn" yaml:"dsn"`                               // 连接串
+	MaxOpenConns    int           `json:"max_open_conns" yaml:"max_open_conns"`         // 最大连接数，0 表示用默认值
+	MaxIdleConns    int           `json:"max_idle_conns" yaml:"max_idle_conns"`         // 最大空闲连接数，0 表示跟 MaxOpenConns 一样
+	ConnMaxLifetime time.Duration `json:"conn_max_lifetime" yaml:"conn_max_lifetime"`   // 连接最长存活时间，纳秒
+	ConnMaxIdleTime time.Duration `json:"conn_max_idle_time" yaml:"conn_max_idle_time"` // 连接最长空闲时间，纳秒
+	QueryTimeout    time.Duration `json:"query_timeout" yaml:"query_timeout"`           // 单条语句默认超时，0 表示不限
+	PingTimeout     time.Duration `json:"ping_timeout" yaml:"ping_timeout"`             // 连接检查超时
+	Retry           int           `json:"retry" yaml:"retry"`                           // 可重试错误的额外重试次数
+	RetryBackoff    time.Duration `json:"retry_backoff" yaml:"retry_backoff"`           // 重试基础间隔（指数退避），纳秒
 }
 
 const (
@@ -125,7 +133,7 @@ type DB struct {
 }
 
 // Open 按配置打开数据库（不会主动 Ping）
-func Open(cfg Config) (*DB, error) {
+func NewDB(cfg Config) (*DB, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
@@ -143,8 +151,8 @@ func Open(cfg Config) (*DB, error) {
 
 // OpenPing 打开并做一次连通性检查，失败会关闭连接。
 // 启动时用它，可以避免"服务起来了但数据库连不上"。
-func OpenPing(ctx context.Context, cfg Config) (*DB, error) {
-	d, err := Open(cfg)
+func NewDBPing(ctx context.Context, cfg Config) (*DB, error) {
+	d, err := NewDB(cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -283,15 +291,15 @@ func (d *DB) Select(ctx context.Context, dest interface{}, query string, args ..
 	return scanAll(rows.Rows, dest)
 }
 
-// Tx 事务对象
-type Tx struct {
+// Transaction 事务对象
+type Transaction struct {
 	tx  *sql.Tx
 	cfg Config
 }
 
-// InTx 在一个事务里执行 fn：
+// RunTransaction 在一个事务里执行 fn：
 // fn 返回 nil 则提交，返回错误则回滚；fn 里 panic 会先回滚再把 panic 抛出去。
-func (d *DB) InTx(ctx context.Context, fn func(ctx context.Context, tx *Tx) error) (err error) {
+func (d *DB) RunTransaction(ctx context.Context, fn func(ctx context.Context, tx *Transaction) error) (err error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -305,7 +313,7 @@ func (d *DB) InTx(ctx context.Context, fn func(ctx context.Context, tx *Tx) erro
 	if err != nil {
 		return fmt.Errorf("db: 开启事务失败: %w", err)
 	}
-	tx := &Tx{tx: sqlTx, cfg: d.cfg}
+	tx := &Transaction{tx: sqlTx, cfg: d.cfg}
 	committed := false
 	defer func() {
 		if r := recover(); r != nil {
@@ -327,11 +335,11 @@ func (d *DB) InTx(ctx context.Context, fn func(ctx context.Context, tx *Tx) erro
 	return nil
 }
 
-// InTxRetry 带重试的事务，只有可重试错误（死锁、序列化冲突等）才会重跑整个事务
-func (d *DB) InTxRetry(ctx context.Context, fn func(ctx context.Context, tx *Tx) error) error {
+// RunTransactionWithRetry 带重试的事务，只有可重试错误（死锁、序列化冲突等）才会重跑整个事务
+func (d *DB) RunTransactionWithRetry(ctx context.Context, fn func(ctx context.Context, tx *Transaction) error) error {
 	var last error
 	for i := 0; i <= d.cfg.Retry; i++ {
-		err := d.InTx(ctx, fn)
+		err := d.RunTransaction(ctx, fn)
 		if err == nil {
 			return nil
 		}
@@ -346,8 +354,8 @@ func (d *DB) InTxRetry(ctx context.Context, fn func(ctx context.Context, tx *Tx)
 	return last
 }
 
-// txWithTimeout 事务内的单条语句也要有超时，否则一条卡住的 SQL 会一直占着锁
-func txWithTimeout(ctx context.Context, cfg Config) (context.Context, context.CancelFunc) {
+// transactionWithTimeout 事务内的单条语句也要有超时，否则一条卡住的 SQL 会一直占着锁
+func transactionWithTimeout(ctx context.Context, cfg Config) (context.Context, context.CancelFunc) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -361,11 +369,11 @@ func txWithTimeout(ctx context.Context, cfg Config) (context.Context, context.Ca
 }
 
 // Exec 在事务里执行
-func (t *Tx) Exec(ctx context.Context, query string, args ...interface{}) (sql.Result, error) {
+func (t *Transaction) Exec(ctx context.Context, query string, args ...interface{}) (sql.Result, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	ectx, cancel := txWithTimeout(ctx, t.cfg)
+	ectx, cancel := transactionWithTimeout(ctx, t.cfg)
 	defer cancel()
 	res, err := t.tx.ExecContext(ectx, query, args...)
 	if err != nil {
@@ -375,7 +383,7 @@ func (t *Tx) Exec(ctx context.Context, query string, args ...interface{}) (sql.R
 }
 
 // ExecAffected 在事务里执行并返回影响行数
-func (t *Tx) ExecAffected(ctx context.Context, query string, args ...interface{}) (int64, error) {
+func (t *Transaction) ExecAffected(ctx context.Context, query string, args ...interface{}) (int64, error) {
 	res, err := t.Exec(ctx, query, args...)
 	if err != nil {
 		return 0, err
@@ -388,11 +396,11 @@ func (t *Tx) ExecAffected(ctx context.Context, query string, args ...interface{}
 }
 
 // Query 在事务里查询
-func (t *Tx) Query(ctx context.Context, query string, args ...interface{}) (*Rows, error) {
+func (t *Transaction) Query(ctx context.Context, query string, args ...interface{}) (*Rows, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	qctx, cancel := txWithTimeout(ctx, t.cfg)
+	qctx, cancel := transactionWithTimeout(ctx, t.cfg)
 	rows, err := t.tx.QueryContext(qctx, query, args...)
 	if err != nil {
 		cancel()
@@ -402,7 +410,7 @@ func (t *Tx) Query(ctx context.Context, query string, args ...interface{}) (*Row
 }
 
 // Get 在事务里查询一行
-func (t *Tx) Get(ctx context.Context, dest interface{}, query string, args ...interface{}) error {
+func (t *Transaction) Get(ctx context.Context, dest interface{}, query string, args ...interface{}) error {
 	rows, err := t.Query(ctx, query, args...)
 	if err != nil {
 		return err
@@ -412,7 +420,7 @@ func (t *Tx) Get(ctx context.Context, dest interface{}, query string, args ...in
 }
 
 // Select 在事务里查询多行
-func (t *Tx) Select(ctx context.Context, dest interface{}, query string, args ...interface{}) error {
+func (t *Transaction) Select(ctx context.Context, dest interface{}, query string, args ...interface{}) error {
 	rows, err := t.Query(ctx, query, args...)
 	if err != nil {
 		return err

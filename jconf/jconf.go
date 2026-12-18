@@ -3,7 +3,6 @@
 // Stephen Fire Meditation Qin [ 火志溟 ] -> stephenfmqin@gmail.com
 // This source code is governed by GNU LGPL v3 license
 
-// The configure use JSON
 package jconf
 
 import (
@@ -79,6 +78,10 @@ func (j *JsonConf) WriteFile(fname string) (err error) {
 
 // GetValue 从某个节点捡出配置，并返回interface{}
 func (j *JsonConf) GetValue(node string) (oneNodeVal interface{}, err error) {
+	// 空节点表示整个根，方便 GetStruct("") 一次装进配置结构体
+	if strings.TrimSpace(node) == "" {
+		return j.json, nil
+	}
 	nodes, err := splitNode(node)
 	if err != nil {
 		return nil, err

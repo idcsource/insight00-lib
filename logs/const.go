@@ -24,55 +24,55 @@ const (
 	FILE_LOGER_KEEP_FILES uint64 = 32
 )
 
-// Level 日志级别
-type Level uint8
+// LogLevel 日志级别
+type LogLevel uint8
 
 const (
-	LEVEL_DEBUG Level = iota // 调试
-	LEVEL_INFO               // 普通信息
-	LEVEL_WARN               // 警告
-	LEVEL_ERROR              // 错误
-	LEVEL_FATAL              // 致命
+	LOG_LEVEL_DEBUG LogLevel = iota // 调试
+	LOG_LEVEL_INFO                  // 普通信息
+	LOG_LEVEL_WARN                  // 警告
+	LOG_LEVEL_ERROR                 // 错误
+	LOG_LEVEL_FATAL                 // 致命
 )
 
 // String 级别的文字表示
-func (l Level) String() string {
+func (l LogLevel) String() string {
 	switch l {
-	case LEVEL_DEBUG:
+	case LOG_LEVEL_DEBUG:
 		return "DEBUG"
-	case LEVEL_INFO:
+	case LOG_LEVEL_INFO:
 		return "INFO"
-	case LEVEL_WARN:
+	case LOG_LEVEL_WARN:
 		return "WARN"
-	case LEVEL_ERROR:
+	case LOG_LEVEL_ERROR:
 		return "ERROR"
-	case LEVEL_FATAL:
+	case LOG_LEVEL_FATAL:
 		return "FATAL"
 	}
 	return "UNKNOWN"
 }
 
-// ParseLevel 从字符串解析级别，兼容 debug/info/warn/warning/error/fatal
-func ParseLevel(s string) (Level, error) {
+// ParseLogLevel 从字符串解析级别，兼容 debug/info/warn/warning/error/fatal
+func ParseLogLevel(s string) (LogLevel, error) {
 	switch strings.ToLower(strings.TrimSpace(s)) {
 	case "debug", "trace":
-		return LEVEL_DEBUG, nil
+		return LOG_LEVEL_DEBUG, nil
 	case "info", "", "notice":
-		return LEVEL_INFO, nil
+		return LOG_LEVEL_INFO, nil
 	case "warn", "warning":
-		return LEVEL_WARN, nil
+		return LOG_LEVEL_WARN, nil
 	case "error", "err":
-		return LEVEL_ERROR, nil
+		return LOG_LEVEL_ERROR, nil
 	case "fatal", "panic", "critical":
-		return LEVEL_FATAL, nil
+		return LOG_LEVEL_FATAL, nil
 	}
-	return LEVEL_INFO, fmt.Errorf("logs: 未知的日志级别 %q", s)
+	return LOG_LEVEL_INFO, fmt.Errorf("logs: 未知的日志级别 %q", s)
 }
 
-// Format 日志输出格式
-type Format uint8
+// LogFormat 日志输出格式
+type LogFormat uint8
 
 const (
-	FORMAT_TEXT Format = iota // 文本，人读友好、方便 grep
-	FORMAT_JSON               // 一行一个 JSON 对象，方便日志采集
+	LOG_FORMAT_TEXT LogFormat = iota // 文本，人读友好、方便 grep
+	LOG_FORMAT_JSON                  // 一行一个 JSON 对象，方便日志采集
 )

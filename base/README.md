@@ -102,3 +102,31 @@ pt, err := base.DecryptGCM(key, ct)   // 密钥错或被篡改都会返回错误
 | `StringInSlice(list, s)` | 线性查找。**不会修改传入的切片**（旧实现会就地 sort，有副作用且并发不安全） |
 | `CommandSplit(cmd, trim)` | 拆命令行，双引号内视为整体，支持 `\"` 与 `\\`；引号未闭合返回错误 |
 | `SplitWords(str)` | 中英混排按词切分（返回 `[][]string`） |
+
+## 可运行示例
+
+`example_test.go` 里每个 `Example` 都能直接跑，输出写在注释里，`go test` 会逐字比对：
+
+| 示例 | 演示什么 |
+| --- | --- |
+| `ExampleNewInputProcessor` | 一次走通 Text / Int / Url / ErrText，看清错误码含义 |
+| `ExampleInputProcessor_SetRuneCount` | 按字节与按字符计长的差别（中文三个字节一个字符） |
+| `ExampleInputProcessor_SetEscape` | 关掉自动转义后自己调 `EscapeHTML` |
+| `ExampleInputProcessor_PasswordTwo` | 两遍密码不一致时返回 3 而不是 2 |
+| `ExampleCommandSplit` | 引号、转义、空参数怎么切 |
+| `ExampleSplitUrl` | `/list:page=2:size=10` 拆成路径段与参数 |
+| `ExampleUnid` | 40 位与 80 位 ID 的长度规则 |
+| `ExampleGetRand` | `GetRand(n)` 返回 n 个十六进制字符 |
+| `ExampleEncryptGCM` | AES-GCM 往返，密钥错时报错 |
+| `ExampleGetSha256Sum` | 散列值，以及和 `EncodeSalt` 组合的用法 |
+
+```bash
+go test -run Example -v ./base    # 在仓库根目录执行
+```
+
+## 测试
+
+```bash
+go test -race -count=1 ./...      # 全部用例，含并发检查
+go vet ./...
+```

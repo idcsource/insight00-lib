@@ -3,8 +3,6 @@
 // Stephen Fire Meditation Qin [ 火志溟 ] -> firemeditation@gmail.com
 // This source code is governed by GNU LGPL v3 license
 
-// random包提供一套生成随机字符串的方法。
-// 包括根据字符串生成sha1和sha256散列值，生成40位或成倍的Unid的方法。
 package base
 
 import (

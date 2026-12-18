@@ -34,7 +34,7 @@ max, err := conf.GetInt64("db>max_conn")
 | `GetArray(node)` | `[]interface{}` | |
 | `GetStruct(node, &v)` | `error` | 装进结构体，`node` 传 `""` 表示根 |
 | `Has(node)` | `bool` | 节点是否存在（不报错） |
-| `GetNode(node)` | `*JsonConf` | 取出子树成为新实例 |
+| `GetNode(node)` | `*JsonConf` | 取出子树成为新实例，空节点 `""` 返回根 |
 
 **`GetNode` 返回的新实例与父实例共享同一份 map**，对新实例的任何修改都会反映到原配置里。需要独立副本就先 `OutputJson()` 再 `ReadString()`。
 
@@ -42,7 +42,7 @@ max, err := conf.GetInt64("db>max_conn")
 
 | 方法 | 说明 |
 | --- | --- |
-| `SetValue(node, value)` | 改一个节点的值，节点必须已存在；`value` 可以是标量、结构体、map、数组 |
+| `SetValue(node, value)` | 改一个节点的值：父节点必须已存在，叶子本身可以是新键；`value` 可以是标量、结构体、map、数组 |
 | `SetValueForce(node, value)` | 同上，但**路径不存在时自动创建**中间层级 |
 | `AddValue(node, name, value)` | 在 `node` 这个父节点下加一项 |
 | `AddValueInRoot(name, value)` | 在根节点下加一项 |
@@ -73,3 +73,18 @@ conf.Println()                     // 直接打到标准输出，调试用，无
 `yconf` 是 `JsonConf` 的薄封装：读 YAML 时先转成通用结构，再交给 `JsonConf` 处理；写的时候再转回 YAML。所以两个包的节点语法、错误行为、读写方法完全一致，`webs.Configer` 接口对两者都成立。`yconf` 额外提供 `OutputYaml()`，`jconf` 额外提供 `OutputJson()`（`yconf` 也有，用于输出 JSON）。
 
 > 勘误：旧版本文档里写的是 `OutPutJson()`，实际方法名是 `OutputJson()`。
+
+## 可运行示例
+
+| 示例 | 演示什么 |
+| --- | --- |
+| `ExampleNewJsonConf` | 读 JSON、按 `a>b` 取值、Has 判断 |
+| `ExampleJsonConf_SetValue` | 父节点存在可直接加叶子；不存在要用 SetValueForce |
+| `ExampleJsonConf_GetStruct` | 传空节点 "" 把整棵树映到结构体 |
+| `ExampleJsonConf_GetEnum` | 逗号分隔串与 JSON 数组都认 |
+| `ExampleJsonConf_GetNode` | 子节点与父配置共享内存，要副本得重新解析 |
+| `ExampleNewJsonConfFromMap` | 用已有 map 建配置（不深拷贝） |
+
+```bash
+go test -run Example -v ./jconf
+```

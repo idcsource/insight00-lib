@@ -13,21 +13,21 @@ import (
 	"time"
 )
 
-// Entry 一条结构化日志
-type Entry struct {
+// LogEntry 一条结构化日志
+type LogEntry struct {
 	Time   time.Time              // 时间，零值时用当前时间
-	Level  Level                  // 级别
+	Level  LogLevel               // 级别
 	Msg    string                 // 正文
 	Fields map[string]interface{} // 结构化字段，可为空
 }
 
-// NewEntry 创建一条日志
-func NewEntry(level Level, msg string) Entry {
-	return Entry{Time: time.Now(), Level: level, Msg: msg}
+// NewLogEntry 创建一条日志
+func NewLogEntry(level LogLevel, msg string) LogEntry {
+	return LogEntry{Time: time.Now(), Level: level, Msg: msg}
 }
 
 // WithField 追加一个字段（返回新对象，便于链式调用）
-func (e Entry) WithField(key string, value interface{}) Entry {
+func (e LogEntry) WithField(key string, value interface{}) LogEntry {
 	fields := make(map[string]interface{}, len(e.Fields)+1)
 	for k, v := range e.Fields {
 		fields[k] = v
@@ -38,7 +38,7 @@ func (e Entry) WithField(key string, value interface{}) Entry {
 }
 
 // WithFields 批量追加字段
-func (e Entry) WithFields(m map[string]interface{}) Entry {
+func (e LogEntry) WithFields(m map[string]interface{}) LogEntry {
 	if len(m) == 0 {
 		return e
 	}
@@ -54,7 +54,7 @@ func (e Entry) WithFields(m map[string]interface{}) Entry {
 }
 
 // normalized 补默认值
-func (e Entry) normalized() Entry {
+func (e LogEntry) normalized() LogEntry {
 	if e.Time.IsZero() {
 		e.Time = time.Now()
 	}
@@ -89,7 +89,7 @@ func fieldValue(v interface{}) string {
 }
 
 // Text 文本格式：2026-12-17 10:00:00.123 [INFO] msg key=value
-func (e Entry) Text() string {
+func (e LogEntry) Text() string {
 	e = e.normalized()
 	var b strings.Builder
 	b.WriteString(e.Time.Format("2006-01-02 15:04:05.000"))
@@ -107,7 +107,7 @@ func (e Entry) Text() string {
 }
 
 // Json 一行一个 JSON 对象：{"time":"...","level":"info","msg":"...","fields":{...}}
-func (e Entry) Json() (string, error) {
+func (e LogEntry) Json() (string, error) {
 	e = e.normalized()
 	obj := map[string]interface{}{
 		"time":  e.Time.Format(time.RFC3339Nano),
@@ -130,8 +130,8 @@ func (e Entry) Json() (string, error) {
 }
 
 // Line 按指定格式生成一行日志（不含换行符）
-func (e Entry) Line(f Format) (string, error) {
-	if f == FORMAT_JSON {
+func (e LogEntry) Line(f LogFormat) (string, error) {
+	if f == LOG_FORMAT_JSON {
 		return e.Json()
 	}
 	return e.Text(), nil
@@ -139,15 +139,15 @@ func (e Entry) Line(f Format) (string, error) {
 
 // Write 往任意 Logser 写一条结构化日志。
 // 如果实现支持 StructuredLogser 就按级别/字段写，否则退化成纯文本。
-func Write(l Logser, level Level, msg string, fields map[string]interface{}) error {
+func WriteLogEntry(l Logser, level LogLevel, msg string, fields map[string]interface{}) error {
 	if l == nil {
 		return nil
 	}
-	e := NewEntry(level, msg).WithFields(fields)
+	e := NewLogEntry(level, msg).WithFields(fields)
 	if sl, ok := l.(StructuredLogser); ok {
-		return sl.LogEntry(e)
+		return sl.WriteLogEntry(e)
 	}
-	line, err := e.Line(FORMAT_TEXT)
+	line, err := e.Line(LOG_FORMAT_TEXT)
 	if err != nil {
 		line = e.Msg
 	}

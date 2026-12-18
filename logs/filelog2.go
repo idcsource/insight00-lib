@@ -297,18 +297,18 @@ func (fl *FileLoger) SetCountPerFile(max_count uint64) {
 
 // 追加一条Log（异步写入），按 INFO 级别处理
 func (fl *FileLoger) WriteLog(l string) (err error) {
-	return fl.LogEntry(NewEntry(LEVEL_INFO, l))
+	return fl.WriteLogEntry(NewLogEntry(LOG_LEVEL_INFO, l))
 }
 
 // LogEntry 写一条结构化日志（异步写入）
-func (fl *FileLoger) LogEntry(e Entry) (err error) {
+func (fl *FileLoger) WriteLogEntry(e LogEntry) (err error) {
 	if atomic.LoadInt32(&fl.closed) == 1 {
 		return fmt.Errorf("logs: 日志已经关闭")
 	}
 	if e.Level < fl.GetLevel() {
 		return nil
 	}
-	line, ferr := e.Line(Format(atomic.LoadInt32(&fl.format)))
+	line, ferr := e.Line(LogFormat(atomic.LoadInt32(&fl.format)))
 	if ferr != nil {
 		// 格式化失败也不能丢日志，退回纯文本
 		line = e.Text()
@@ -323,17 +323,17 @@ func (fl *FileLoger) LogEntry(e Entry) (err error) {
 }
 
 // SetLevel 设置最低输出级别，低于它的日志直接丢弃
-func (fl *FileLoger) SetLevel(l Level) {
+func (fl *FileLoger) SetLevel(l LogLevel) {
 	atomic.StoreInt32(&fl.level, int32(l))
 }
 
 // GetLevel 查看最低输出级别
-func (fl *FileLoger) GetLevel() Level {
-	return Level(atomic.LoadInt32(&fl.level))
+func (fl *FileLoger) GetLevel() LogLevel {
+	return LogLevel(atomic.LoadInt32(&fl.level))
 }
 
 // SetFormat 设置输出格式（文本或一行一个JSON）
-func (fl *FileLoger) SetFormat(f Format) {
+func (fl *FileLoger) SetFormat(f LogFormat) {
 	atomic.StoreInt32(&fl.format, int32(f))
 }
 

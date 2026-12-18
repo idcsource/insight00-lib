@@ -438,6 +438,23 @@ func (cc *CConnect) RemoteAddr() net.Addr {
 	return cc.conn_exec.RemoteAddr()
 }
 
+// SendStruct 发送一个结构体并等待对端返回的结构体。
+// 发送用 gob 编码，对端要用 ConnExec.GetStruct 接收同样的类型。
+func (cc *CConnect) SendStruct(stru interface{}) (err error) {
+	if cc == nil || cc.conn_exec == nil {
+		return errors.New("nst[CConnect]SendStruct: 连接为空")
+	}
+	return cc.conn_exec.SendStruct(stru)
+}
+
+// GetStruct 从连接上读一个结构体，必须传指针。
+func (cc *CConnect) GetStruct(stru interface{}) (err error) {
+	if cc == nil || cc.conn_exec == nil {
+		return errors.New("nst[CConnect]GetStruct: 连接为空")
+	}
+	return cc.conn_exec.GetStruct(stru)
+}
+
 // 发送一个数据体，并接受返回数据体
 func (cc *CConnect) SendAndReturn(data []byte) (returndata []byte, err error) {
 	if cc == nil || cc.conn_exec == nil {
