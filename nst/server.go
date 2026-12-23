@@ -37,9 +37,11 @@ type Server struct {
 	closeonce         sync.Once
 	handshake_timeout time.Duration
 
-	muxHandler       MuxHandler    // 多路复用处理器
-	muxMaxConcurrent int           // 单条 mux 连接的最大并发请求数
-	muxTimeout       time.Duration // 单条 mux 请求的处理超时，0 表示不限制
+	muxHandler         MuxHandler       // 多路复用处理器（显式设置的那个）
+	mux_stream_handler MuxStreamHandler // 多路复用流式处理器（可分多次回）
+	mux_on             bool             // 是否允许 mux 连接；为 true 且没显式 handler 时自动适配 execer
+	muxMaxConcurrent   int              // 单条 mux 连接的最大并发请求数
+	muxTimeout         time.Duration    // 单条 mux 请求的处理超时，0 表示不限制
 
 	maxConn int           // 最大并发连接数，0 表示不限制
 	connSem chan struct{} // 连接数信号量，nil 表示不限制
@@ -350,9 +352,11 @@ func (s *Server) doConnect(raw net.Conn) {
 		}
 		s.doLongConn(conn_exec)
 	case SEND_STAT_CONN_MUX:
-		s.doMuxConn(conn_exec)
+		s.doMuxConn(conn_exec, false)
+	case SEND_STAT_CONN_MUX2:
+		s.doMuxConn(conn_exec, true)
 	default:
-		s.logf("nst[Server]doConnect: 未知的连接类型 %d，只接受 SEND_STAT_CONN_SHORT 或 SEND_STAT_CONN_LONG", stat)
+		s.logf("nst[Server]doConnect: 未知的连接类型 %d，只接受 SEND_STAT_CONN_SHORT、SEND_STAT_CONN_LONG、SEND_STAT_CONN_MUX 或 SEND_STAT_CONN_MUX2", stat)
 		// 旧实现在这里回了 NOT_OK 却不关连接，对端会一直等
 		if err := trans.SendStat(uint8(SEND_STAT_NOT_OK)); err != nil {
 			s.logErr("nst[Server]doConnect", err)

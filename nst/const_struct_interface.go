@@ -18,8 +18,8 @@ const (
 	SEND_STAT_DATA_GOON                   // data goon transmission
 	SEND_STAT_DATA_CLOSE                  // data transmission close
 	SEND_STAT_CONN_CLOSE                  // connect close
-	SEND_STAT_CONN_MUX                    // 多路复用长连接（帧头带 msgID）
-
+	SEND_STAT_CONN_MUX                    // 多路复用长连接（帧头带 msgID），一个请求只能回一帧
+	SEND_STAT_CONN_MUX2                   // 多路复用长连接 v2，一个请求可以分多次回（帧带 more 位）
 )
 
 // Server's connect execution interface
