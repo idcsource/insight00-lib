@@ -78,7 +78,6 @@ gob 适合进程间传结构体，JSON 适合跨语言；`ToBinary` 只适合字
 
 - 编码结果长度是确定的，字节数见上表。
 - 解码是**不做长度校验**的，调用方负责。`BytesToSingle` / `BytesToSlice` / `BytesToMap` 会返回错误而不是 panic。
-- 旧实现里 `float32`/`float64`/`complex` 的解码必定出错、`data.(int64)` 遇到 `int` 会 panic、`[]time.Time` 按固定 15 字节读但实际是 16 字节，这些都已修正并有对应用例。
 
 ## 可运行示例
 
