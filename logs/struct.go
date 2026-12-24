@@ -14,7 +14,6 @@ type Logser interface {
 }
 
 // StructuredLogser 支持级别和结构化字段的日志实现（FileLoger、RunLoger 都实现了它）。
-// Logser 保持原样，老的调用方不受影响。
 type StructuredLogser interface {
 	Logser
 	WriteLogEntry(e LogEntry) (err error) // 写一条结构化日志

@@ -22,7 +22,7 @@ type RunLoger struct {
 }
 
 // 一个符合logs.Logser接口的runtimelog实例的创建，max为最大记录log的条数。
-// max 不大于 0 时按 1 处理（旧实现会直接panic）。
+// max 不大于 0 时按 1 处理。
 func NewRunLoger(max int64) (rl *RunLoger, err error) {
 	if max <= 0 {
 		max = 1
