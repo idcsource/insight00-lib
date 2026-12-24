@@ -1,6 +1,6 @@
 // Insight 0+0 [ 洞悉 0+0 ]
 // InDimensions Construct Source [ 忆黛蒙逝·建造源 ] -> idcsource@gmail.com
-// Stephen Fire Meditation Qin [ 火志溟 ] -> firemeditation@gmail.com
+// Stephen Fire Meditation Qin [ 火志溟 ] -> stephenfmqin@gmail.com
 // This source code is governed by GNU LGPL v3 license
 
 package base
@@ -44,8 +44,6 @@ func GetSha512Sum(text string) string {
 }
 
 // GetRand 获取长度为 n 的十六进制随机字符串（内部使用 crypto/rand）。
-// 注意：返回值长度就是 n，旧实现返回 2n，与注释不符。
-// 出于兼容考虑本函数不返回错误，需要区分失败时请使用 GetRandSafe。
 func GetRand(n int) string {
 	s, _ := GetRandSafe(n)
 	return s

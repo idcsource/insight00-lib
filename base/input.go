@@ -1,6 +1,6 @@
 // Insight 0+0 [ 洞悉 0+0 ]
 // InDimensions Construct Source [ 忆黛蒙逝·建造源 ] -> idcsource@gmail.com
-// Stephen Fire Meditation Qin [ 火志溟 ] -> firemeditation@gmail.com
+// Stephen Fire Meditation Qin [ 火志溟 ] -> stephenfmqin@gmail.com
 // This source code is governed by GNU LGPL v3 license
 
 package base
@@ -18,7 +18,7 @@ var textReplacer = strings.NewReplacer(
 	"&", "&amp;", // 必须放在最前面，否则会把后面生成的实体再次转义
 	"<", "&lt;",
 	">", "&gt;",
-	"\"", "&quot;", // 旧实现误写成 &guot;，是个真实生成的坏实体
+	"\"", "&quot;", 
 	"'", "&#039;",
 	"|", "&brvbar;",
 	"`", "&acute;",
@@ -66,7 +66,7 @@ func NewInputProcessor() (ip *InputProcessor) {
 	return
 }
 
-// SetRuneCount 设置长度校验是按字符（rune）还是按字节计算，默认按字节（与旧版本行为一致）
+// SetRuneCount 设置长度校验是按字符（rune）还是按字节计算，默认按字节
 func (ip *InputProcessor) SetRuneCount(useRune bool) {
 	ip.useRune = useRune
 }

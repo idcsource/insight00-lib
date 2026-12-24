@@ -18,7 +18,7 @@ title, err := ip.Text(" hello ", false, 1, 100) // err=0，返回 "hello"
 | 方法 | 默认 | 说明 |
 | --- | --- | --- |
 | `SetEscape(bool)` | `true` | 是否做 HTML 实体转义。**接口（JSON）或直接入库建议关掉**，转义放到输出环节做 |
-| `SetRuneCount(bool)` | `false` | 长度按字节还是按字符（rune）算。默认按字节，与旧版本一致；中文场景建议开 `true` |
+| `SetRuneCount(bool)` | `false` | 长度按字节还是按字符（rune）算。默认按字节；中文场景建议开 `true` |
 
 ### 各方法的返回约定
 
@@ -52,13 +52,13 @@ title, err := ip.Text(" hello ", false, 1, 100) // err=0，返回 "hello"
 | `Password(text, cannull)` | 密码，约定为 40 位十六进制（sha1 散列值） |
 | `PasswordTwo(text, text2, cannull)` | 两遍密码 |
 
-### 几个容易踩的点
+### 几个注意的点
 
-- **`max <= 0` 表示不限制上限**。旧实现把 `max=0` 当成“最大值为 0”，结果任何非零输入都被拒。
+- **`max <= 0` 表示不限制上限**。
 - **`Url` 有协议白名单**：`http` / `https` / `ftp` / `ftps` / `mailto`。`javascript://`、`data:` 这类会被判 `err=4`。
 - **长度校验在转义之前做**，所以 `&` 变成 `&amp;` 不会导致误判超长。
 - **`EditorIn` 不是完整的 HTML 净化器**，只处理最常见的注入形态，输出侧仍应配 CSP。
-- **`EscapeHTML(text)`** 单独导出，供输出环节使用（不裁剪、不判长度）。旧实现里 `"` 被转成了 `&guot;`，是个真实生成的坏实体，已修正。
+- **`EscapeHTML(text)`** 单独导出，供输出环节使用（不裁剪、不判长度）。
 
 ## 加密
 
@@ -76,7 +76,7 @@ pt, err := base.DecryptGCM(key, ct)   // 密钥错或被篡改都会返回错误
 | --- | --- |
 | `GetSha1Sum` / `GetSha256Sum` / `GetSha512Sum` | 十六进制散列 |
 | `GetSha1SumBytes(b []byte)` | 对字节切片求 sha1 |
-| `GetRand(n)` | 长度 **n** 的十六进制随机串（旧实现返回 2n，与注释不符） |
+| `GetRand(n)` | 长度 **n** 的十六进制随机串 |
 | `GetRandSafe(n)` | 同上但会返回错误，安全性要求高的场景用这个 |
 | `GetRandNum(max)` | `[0, max)` 的随机整数，`max<=0` 返回 0 |
 | `Unid(length, text...)` | 唯一 ID，`length=1` 返回 40 字符，`length=k` 返回 `k*40` 字符 |
@@ -99,7 +99,7 @@ pt, err := base.DecryptGCM(key, ct)   // 密钥错或被篡改都会返回错误
 | 函数 | 说明 |
 | --- | --- |
 | `IsOdd(num)` | 是否奇数 |
-| `StringInSlice(list, s)` | 线性查找。**不会修改传入的切片**（旧实现会就地 sort，有副作用且并发不安全） |
+| `StringInSlice(list, s)` | 线性查找。**不会修改传入的切片** |
 | `CommandSplit(cmd, trim)` | 拆命令行，双引号内视为整体，支持 `\"` 与 `\\`；引号未闭合返回错误 |
 | `SplitWords(str)` | 中英混排按词切分（返回 `[][]string`） |
 
