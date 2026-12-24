@@ -72,7 +72,6 @@ conf.Println()                     // 直接打到标准输出，调试用，无
 
 `yconf` 是 `JsonConf` 的薄封装：读 YAML 时先转成通用结构，再交给 `JsonConf` 处理；写的时候再转回 YAML。所以两个包的节点语法、错误行为、读写方法完全一致，`webs.Configer` 接口对两者都成立。`yconf` 额外提供 `OutputYaml()`，`jconf` 额外提供 `OutputJson()`（`yconf` 也有，用于输出 JSON）。
 
-> 勘误：旧版本文档里写的是 `OutPutJson()`，实际方法名是 `OutputJson()`。
 
 ## 可运行示例
 

@@ -45,7 +45,6 @@ web:
 - **`GetEnum` 的约定是逗号分隔字符串**，不是 YAML 数组：`types: "a,b,c"`。写成 YAML 列表会 `GetEnum` 失败，需要用 `GetArray`。
 - **`GetNode` 返回的实例与父实例共享底层数据**，改子实例等于改父配置。
 - 不是并发安全的，用法与 `jconf` 相同：启动时读，运行期只读；要改就整体替换实例。
-- 旧实现里 `MarshalBinary` 输出 YAML 而 `UnmarshalBinary` 按 JSON 读，往返必定失败；现在两个方向都统一走 `jconf` 的 JSON 表示。用 `gob` 或 `nst` 传输配置可以正常工作。
 
 ## 可运行示例
 
